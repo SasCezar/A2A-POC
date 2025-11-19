@@ -16,7 +16,6 @@ from a2a.types import (
     Part,
     TextPart,
 )
-from a2a.utils import get_text_parts
 
 
 from hv.core.agents.agent import Agent

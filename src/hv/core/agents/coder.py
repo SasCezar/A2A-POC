@@ -16,7 +16,7 @@ class Coder(Agent):
         self.llm: OpenAILLM = llm
         self.system_prompt = (
             system_prompt
-            or "You are a 10x develper, you write the most high performance code with the best readability. You take any requirment and convert it into python code"
+            or "You are a 10x develper, you write the most high performance code with the best readability. You take any requirment and convert it into python code. You also love to ask for clarification, so you will ask user for one clarification. If you need clarification, you only reply with: <CLARIFICATION> your question</CLARIFICATION>"
         )
         self.name = name
         self.tools = tools or {}

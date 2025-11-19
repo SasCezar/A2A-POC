@@ -46,7 +46,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         pool_pre_ping=True,
     )
 
-    task_store = DatabaseTaskStore(engine=engine, create_table=True, table_name="coderT")
+    task_store = DatabaseTaskStore(engine=engine, create_table=True, table_name="coder")
     request_handler = DefaultRequestHandler(
         agent_executor=CoderExecutor(),
         task_store=task_store,

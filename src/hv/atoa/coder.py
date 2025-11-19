@@ -4,13 +4,10 @@ from a2a.server.agent_execution import RequestContext
 from a2a.server.events import EventQueue
 from hv.core.agents.coder import Coder
 from hv.core.llm.llm import OpenAILLM
-from a2a.utils import new_task, new_text_artifact
-from a2a.types import (
-    TaskStatusUpdateEvent,
-    TaskStatus,
-    TaskState,
-    TaskArtifactUpdateEvent,
-)
+from a2a.utils import new_task
+from a2a.types import Part, TextPart
+
+from a2a.server.tasks import TaskUpdater
 
 
 def get_coder_card():
@@ -55,44 +52,52 @@ class CoderExecutor(AgentExecutor):
             task = new_task(context.message)
             await event_queue.enqueue_event(task)
 
-        await event_queue.enqueue_event(
-            TaskStatusUpdateEvent(
-                status=TaskStatus(
-                    state=TaskState.working,
-                ),
-                final=False,
-                context_id=task.context_id,
-                task_id=task.id,
-                metadata={"agent": "Coder"},
-            )
-        )
+        updater = TaskUpdater(event_queue, task.id, task.context_id)
+        await updater.start_work()
+        print("Query", query)
 
         result, _ = await self.agent.invoke(query)
-        await event_queue.enqueue_event(
-            TaskArtifactUpdateEvent(
-                append=False,
-                context_id=task.context_id,
-                task_id=task.id,
-                last_chunk=True,
-                artifact=new_text_artifact(
-                    name="current_result",
-                    description="Result of request to agent.",
-                    text=result,
-                ),
-            )
+        await updater.add_artifact(
+            parts=[Part(root=TextPart(text=result))],
+            append=False,
+            last_chunk=True,
+            metadata={"type": "code"},
         )
-        # await event_queue.enqueue_event(new_agent_text_message(result))
-        await event_queue.enqueue_event(
-            TaskStatusUpdateEvent(
-                status=TaskStatus(
-                    state=TaskState.completed,
-                ),
+        # await event_queue.enqueue_event(
+        #     TaskArtifactUpdateEvent(
+        #         append=False,
+        #         context_id=task.context_id,
+        #         task_id=task.id,
+        #         last_chunk=True,
+        #         artifact=new_text_artifact(
+        #             name="current_result",
+        #             description="Result of request to agent.",
+        #             text=result,
+        #         ),
+        #     )
+        # )
+
+        print("Result", result)
+
+        if "<CLARIFICATION>" in result:
+            await updater.requires_input(
+                updater.new_agent_message(parts=[Part(root=TextPart(text=result))]),
                 final=True,
-                context_id=task.context_id,
-                task_id=task.id,
-                metadata={"hivemind": "CodeCreated"},
             )
-        )
+        # await event_queue.enqueue_event(
+        #     TaskStatusUpdateEvent(
+        #         status=TaskStatus(
+        #             state=TaskState.input_required,
+        #             timestamp=datetime.now(timezone.utc).isoformat(),
+        #         ),
+        #         final=True,
+        #         context_id=task.context_id,
+        #         task_id=task.id,
+        #         metadata={"hivemind": "CodeCreated"},
+        #     )
+        # )
+        else:
+            await updater.complete()
 
     async def cancel(self, context: RequestContext, event_queue: EventQueue) -> None:
         raise Exception("cancel not supported")
